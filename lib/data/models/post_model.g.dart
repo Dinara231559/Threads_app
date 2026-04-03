@@ -22,13 +22,15 @@ class PostModelAdapter extends TypeAdapter<PostModel> {
       authorId: fields[2] as String,
       createdAt: fields[3] as String,
       likes: (fields[4] as num).toInt(),
+      isLiked: fields[5] == null ? false : fields[5] as bool,
+      imageUrl: fields[6] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, PostModel obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -38,7 +40,11 @@ class PostModelAdapter extends TypeAdapter<PostModel> {
       ..writeByte(3)
       ..write(obj.createdAt)
       ..writeByte(4)
-      ..write(obj.likes);
+      ..write(obj.likes)
+      ..writeByte(5)
+      ..write(obj.isLiked)
+      ..writeByte(6)
+      ..write(obj.imageUrl);
   }
 
   @override
@@ -51,3 +57,28 @@ class PostModelAdapter extends TypeAdapter<PostModel> {
           runtimeType == other.runtimeType &&
           typeId == other.typeId;
 }
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_PostModel _$PostModelFromJson(Map<String, dynamic> json) => _PostModel(
+  id: json['id'] as String,
+  content: json['content'] as String,
+  authorId: json['authorId'] as String,
+  createdAt: json['createdAt'] as String,
+  likes: (json['likes'] as num).toInt(),
+  isLiked: json['isLiked'] as bool? ?? false,
+  imageUrl: json['imageUrl'] as String?,
+);
+
+Map<String, dynamic> _$PostModelToJson(_PostModel instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'content': instance.content,
+      'authorId': instance.authorId,
+      'createdAt': instance.createdAt,
+      'likes': instance.likes,
+      'isLiked': instance.isLiked,
+      'imageUrl': instance.imageUrl,
+    };
