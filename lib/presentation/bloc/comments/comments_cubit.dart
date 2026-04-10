@@ -9,19 +9,28 @@ class CommentsCubit extends Cubit<CommentsState> {
 
   CommentsCubit(this._repository, this._postId) : super(const CommentsState());
 
+  //load comments
   Future<void> loadComments() async {
-    emit(state.copyWith(status: CommentsStatus.loading, errorMessage: null));
+    emit(state.copyWith(status: CommentsStatus.loading));
 
     try {
       final comments = await _repository.getComments(_postId);
-      emit(state.copyWith(status: CommentsStatus.success, comment: comments));
+      emit(state.copyWith(comment: comments, status: CommentsStatus.success));
     } catch (e) {
-      emit(state.copyWith(errorMessage: 'Ошибка', status: CommentsStatus.failure));
+      emit(
+        state.copyWith(
+          status: CommentsStatus.failure,
+          errorMessage: 'Не удалось загрузить коментарий',
+        ),
+      );
     }
   }
 
+  //addComment
   Future<void> addComment() async {
-    final newComment = Comment(
+    if (!state.canSubmit) return;
+
+    final comment = Comment(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       postId: _postId,
       authorId: 'me',
@@ -29,13 +38,22 @@ class CommentsCubit extends Cubit<CommentsState> {
       createdAt: DateTime.now().toIso8601String(),
     );
 
-    await _repository.addComment(newComment);
+    try {
+      await _repository.addComment(comment);
 
-    emit(state.copyWith(inputText: ''));
-
-    await loadComments();
+      emit(
+        state.copyWith(
+          inputText: '',
+          status: CommentsStatus.success,
+          comment: [...state.comment, comment],
+        ),
+      );
+    } catch (e) {
+      await loadComments();
+    }
   }
 
+  //input changed
   void inputChanged(String value) {
     emit(state.copyWith(inputText: value));
   }

@@ -1,128 +1,144 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:threads/data/datasources/local_comment_data_source.dart';
+import 'package:threads/data/repositories/comment_repository_impl.dart';
+import 'package:threads/domain/entities/post.dart';
+import 'package:threads/domain/repositories/comment_repository.dart';
 import 'package:threads/presentation/bloc/comments/comments_cubit.dart';
 import 'package:threads/presentation/bloc/comments/comments_state.dart';
+import 'package:threads/presentation/widgets/comment_input.dart';
+import 'package:threads/presentation/widgets/comment_tile.dart';
 
-class CommentsScreen extends StatefulWidget {
-  const CommentsScreen({super.key});
+class CommentsScreen extends StatelessWidget {
+  const CommentsScreen({super.key, required this.post});
 
-  @override
-  State<CommentsScreen> createState() => _CommentsScreenState();
-}
+  final Post post;
 
-class _CommentsScreenState extends State<CommentsScreen> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  static Future<void> show(BuildContext context, Post post) {
+    return showModalBottomSheet(
+      context: context,
+      builder: (context) {
+        return BlocProvider(
+          create: (context) => CommentsCubit(
+            CommentRepositoryImpl(LocalCommentDataSource()),
+            post.id,
+          ),
+          child: CommentsScreen(post: post),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<CommentsCubit, CommentsState>(
-      listenWhen: (prev, curr) => prev.status != curr.status,
-      listener: (context, state) {
-        if (state.status == CommentsStatus.failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(state.errorMessage ?? 'Ошибка')),
-          );
-        }
-      },
-      builder: (context, state) {
-        final cubit = context.read<CommentsCubit>();
-        final isLoading = state.status == CommentsStatus.loading;
-
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Комментарии'),
-          ),
-          body: Column(
-            children: [
-              Expanded(
-                child: isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : state.comment.isEmpty
-                        ? const Center(child: Text('Комментариев пока нет'))
-                        : ListView.separated(
-                            itemCount: state.comment.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final comment = state.comment[index];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 12),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const CircleAvatar(
-                                        radius: 18,
-                                        child: Icon(Icons.person, size: 18)),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            comment.authorId ?? '',
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(comment.content ?? ''),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        color: Theme.of(context).scaffoldBackgroundColor,
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
-              const Divider(height: 1),
-              Padding(
-                padding: EdgeInsets.only(
-                  left: 16,
-                  right: 8,
-                  top: 8,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 8,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 8, 8),
+            child: Row(
+              children: [
+                Text(
+                  'Коментарий',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-                child: Row(
-                  children: [
-                    const CircleAvatar(
-                        radius: 18, child: Icon(Icons.person, size: 18)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _controller,
-                        decoration: const InputDecoration(
-                          hintText: 'Добавить комментарий..',
-                          border: InputBorder.none,
+                Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: Colors.grey.shade200),
+          Padding(
+            padding: EdgeInsets.all(16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: Colors.grey.shade200,
+                  child: Text(post.id.isNotEmpty ? post.authorId[0] : 'Я'),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        post.authorId,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
                         ),
-                        onChanged: (value) {
-                          cubit.inputChanged(value);
-                        },
                       ),
-                    ),
-                    IconButton(
-                      onPressed: state.canSubmit
-                          ? () async {
-                              await cubit.addComment();
-                              _controller.clear();
-                            }
-                          : null,
-                      icon: const Icon(Icons.send_outlined),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(post.content, style: TextStyle(fontSize: 14)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        );
-      },
+          Divider(height: 1, color: Colors.grey.shade200),
+          Expanded(
+            child: BlocBuilder<CommentsCubit, CommentsState>(
+              builder: (context, state) {
+                if (state.status == CommentsStatus.loading) {
+                  return Center(child: CircularProgressIndicator());
+                }
+
+                if (state.comment.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.mode_comment_outlined,
+                          size: 48,
+                          color: Colors.grey.shade300,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Пока нет ответов',
+                          style: TextStyle(color: Colors.grey.shade500),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  itemCount: state.comment.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: Colors.grey.shade100),
+                  itemBuilder: (context, index) {
+                    return CommentTile(comment: state.comment[index]);
+                  },
+                );
+              },
+            ),
+          ),
+          Divider(height: 1, color: Colors.grey.shade200),
+          CommentInput(),
+        ],
+      ),
     );
   }
 }
